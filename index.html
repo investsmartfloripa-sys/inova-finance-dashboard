@@ -4,16 +4,26 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Dashboard Financeiro Pessoal</title>
+<script>
+/* Aplica o tema salvo ANTES do CSS pintar (evita flash) */
+(function(){ try {
+  var q = new URLSearchParams(location.search).get('theme');
+  if (!q && location.hash.indexOf('dark') >= 0) q = 'dark';
+  var t = q || localStorage.getItem('azd-theme');
+  if (!t) t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+} catch(e){} })();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="app">
 
-  <!-- ============ HEADER ============ -->
+  <!-- ============ HEADER (com seletor de período GLOBAL) ============ -->
   <header class="header">
     <div class="greeting">
-      <h1>Olá, Arthur 👋</h1>
+      <h1>Olá, Arthur</h1>
       <p>Aqui está o panorama do seu dinheiro em maio.</p>
     </div>
     <div class="header-tools">
@@ -22,7 +32,15 @@
         <span class="current">Maio 2026</span>
         <button aria-label="Próximo mês">›</button>
       </div>
-      <button class="btn-icon" title="Filtros">⚙︎</button>
+      <div class="period-chips" role="group" aria-label="Período de análise">
+        <button class="filter-chip active" data-filter="month" data-months="0">Mês</button>
+        <button class="filter-chip" data-filter="3m" data-months="3">3m</button>
+        <button class="filter-chip" data-filter="6m" data-months="6">6m</button>
+        <button class="filter-chip" data-filter="12m" data-months="11">12m</button>
+      </div>
+      <button class="btn-icon" id="theme-toggle" title="Alternar tema" aria-label="Alternar tema claro/escuro">
+        <svg class="ic" id="theme-icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
     </div>
   </header>
 
@@ -38,52 +56,61 @@
   <!-- ============ PANE: PANORAMA ============ -->
   <div class="tab-pane active" id="pane-panorama">
 
-    <!-- Filtros do período -->
-    <div class="filter-bar">
-      <div class="month-switch" style="margin-right:6px;">
-        <button aria-label="Mês anterior">‹</button>
-        <span class="current">Maio 2026</span>
-        <button aria-label="Próximo mês">›</button>
+    <!-- HERO: Taxa de poupança + KPIs de suporte -->
+    <div class="hero-grid">
+      <div class="card hero-card">
+        <div class="hero-top">
+          <span class="hero-label" id="hero-label">Taxa de poupança</span>
+          <span class="hint">(receita − despesa − doação) ÷ receita</span>
+        </div>
+        <div class="hero-main">
+          <div class="hero-value" id="hero-rate">—</div>
+          <div class="hero-side">
+            <div class="hero-sub" id="hero-sub">—</div>
+            <div class="hero-compare" id="hero-compare">—</div>
+          </div>
+        </div>
+        <div>
+          <div class="gauge">
+            <div class="gauge-fill" id="gauge-fill" style="width:0%"></div>
+            <span class="gauge-mark" style="left:30%"></span>
+            <span class="gauge-mark" style="left:60%"></span>
+          </div>
+          <div class="gauge-labels"><span>0%</span><span>15%</span><span>30%</span><span>50%+</span></div>
+        </div>
       </div>
-      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
-      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
-      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
-      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
-      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
-      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
-      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
-      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
-      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
-      <button class="filter-chip">Limpar filtro</button>
-      <button class="filter-chip">↻ Atualizar</button>
+      <div class="kpi-quad">
+        <div class="kpi"><div class="label"><span class="dot green"></span> Receitas</div><div class="value" id="pv-receita">—</div><div class="sub" id="pv-receita-sub">—</div></div>
+        <div class="kpi"><div class="label"><span class="dot red"></span> Despesas</div><div class="value" id="pv-despesa">—</div><div class="sub" id="pv-despesa-sub">—</div></div>
+        <div class="kpi"><div class="label"><span class="dot info"></span> Investido</div><div class="value" id="pv-invest">—</div><div class="sub" id="pv-invest-sub">aportes + amortizações</div></div>
+        <div class="kpi"><div class="label"><span class="dot amber"></span> Compromissos 30d</div><div class="value" id="pv-comprom">—</div><div class="sub" id="pv-comprom-sub">—</div></div>
+      </div>
     </div>
 
-    <!-- KPIs -->
-    <div class="kpi-grid">
-      <div class="kpi feature">
-        <div class="label"><span class="dot green"></span> Saldo total consolidado</div>
-        <div class="value">R$ 38.420,75</div>
-        <span class="delta up">▲ +4,2% vs abril</span>
+    <!-- INSIGHTS AUTOMÁTICOS -->
+    <div class="insights-row" id="insights-row"></div>
+
+    <!-- Patrimônio líquido + Runway -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Patrimônio líquido</h2>
+          <span class="hint">ativos (financeiro + imóvel) − dívidas · 12 meses</span>
+        </div>
+        <div class="chart-wrap tall"><canvas id="networth"></canvas></div>
       </div>
-      <div class="kpi">
-        <div class="label"><span class="dot green"></span> Receitas no mês</div>
-        <div class="value">R$ 12.350</div>
-        <div class="sub">3 entradas</div>
-      </div>
-      <div class="kpi">
-        <div class="label"><span class="dot red"></span> Despesas no mês</div>
-        <div class="value">R$ 7.842</div>
-        <div class="sub">47 lançamentos</div>
-      </div>
-      <div class="kpi">
-        <div class="label"><span class="dot violet"></span> Compensações no mês</div>
-        <div class="value">R$ 800</div>
-        <div class="sub">1 resgate da reserva</div>
-      </div>
-      <div class="kpi">
-        <div class="label"><span class="dot amber"></span> Compromissos próximos 30d</div>
-        <div class="value">R$ 5.428</div>
-        <div class="sub">12 pagamentos contratados</div>
+      <div class="card">
+        <div class="card-head"><h2>Reserva de emergência</h2><span class="hint">runway</span></div>
+        <div class="runway-value" id="runway-months">— <small>meses de custo de vida</small></div>
+        <div class="runway-track">
+          <div class="runway-fill" id="runway-fill" style="width:0%"></div>
+          <span class="runway-mark" style="left:25%"></span>
+          <span class="runway-mark" style="left:50%"></span>
+        </div>
+        <div class="runway-labels">
+          <span style="left:25%">3m</span><span style="left:50%">6m</span><span style="left:97%">12m</span>
+        </div>
+        <div class="runway-sub" id="runway-sub">—</div>
       </div>
     </div>
 
@@ -91,55 +118,24 @@
     <div class="grid-7-3">
       <div class="card">
         <div class="card-head">
-          <h2>Fluxo de caixa</h2>
-          <div class="chip-tabs">
-            <span class="chip">7d</span>
-            <span class="chip active">30d</span>
-            <span class="chip">90d</span>
-            <span class="chip">12m</span>
-          </div>
+          <h2>Fluxo de caixa — maio/2026</h2>
+          <span class="hint">barras = entradas/saídas do dia · linha = líquido acumulado</span>
         </div>
         <div class="chart-wrap tall"><canvas id="cashflow"></canvas></div>
         <div class="legend-row">
           <span><span class="dot green"></span> Receita</span>
           <span><span class="dot red"></span> Despesa</span>
           <span><span class="dot violet"></span> Compensação</span>
-          <span style="margin-left:auto;color:var(--soft)">Linha = saldo acumulado</span>
         </div>
       </div>
-
       <div class="card">
-        <div class="card-head"><h2>Composição do mês</h2><span class="hint">por grupo</span></div>
+        <div class="card-head"><h2>Pra onde foi</h2><span class="hint" id="composition-hint">saídas por grupo</span></div>
         <div class="chart-wrap"><canvas id="composition"></canvas></div>
         <div id="composition-legend" style="margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
       </div>
     </div>
 
-    <!-- Drill-down de despesas + Próximos compromissos -->
-    <div class="grid-7-3">
-      <div class="card">
-        <div class="card-head">
-          <h2>Onde foi seu dinheiro</h2>
-          <span class="hint">clique pra abrir</span>
-        </div>
-        <div class="breadcrumb" id="drill-breadcrumb"></div>
-        <div class="drill-list" id="drill-list"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2>Despesas futuras contratadas</h2>
-          <span class="hint">próximos 90 dias</span>
-        </div>
-        <div class="alert-box">
-          <span class="ic">📌</span>
-          <div><strong>R$ 18.640</strong> já comprometidos pros próximos 3 meses — parcelas, financiamentos e assinaturas.</div>
-        </div>
-        <div class="timeline" id="timeline"></div>
-      </div>
-    </div>
-
-    <!-- Transações + Chat IA -->
+    <!-- Transações + Futuras contratadas -->
     <div class="grid-7-3">
       <div class="card">
         <div class="card-head">
@@ -148,31 +144,43 @@
         </div>
         <div id="tx-list"></div>
       </div>
-
-      <div class="card ai-card">
+      <div class="card">
         <div class="card-head">
-          <h2>✨ Pergunte aos seus dados</h2>
-          <span class="hint">IA financeira</span>
+          <h2>Despesas futuras contratadas</h2>
+          <span class="hint">próximos 90 dias</span>
         </div>
-        <div class="ai-conversation" id="ai-conv">
-          <div class="ai-bubble user">
-            <div class="av">A</div>
-            <div class="body">Quanto gastei com Uber nos últimos 3 meses?</div>
-          </div>
-          <div class="ai-bubble bot">
-            <div class="av">P</div>
-            <div class="body">Você gastou <strong>R$ 487,20</strong> em Uber entre março e maio. Posso plotar a evolução por mês?</div>
-          </div>
+        <div class="alert-box">
+          <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <div id="future-alert"><strong>—</strong></div>
         </div>
-        <div class="ai-input">
-          <input type="text" placeholder="Ex: 'me mostra os gastos com alimentação por semana'" />
-          <button>Enviar</button>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </div>
+
+    <!-- Chat IA -->
+    <div class="card ai-card">
+      <div class="card-head">
+        <h2><svg class="ic sm" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg> Pergunte aos seus dados</h2>
+        <span class="hint">IA financeira</span>
+      </div>
+      <div class="ai-conversation" id="ai-conv">
+        <div class="ai-bubble user">
+          <div class="av">A</div>
+          <div class="body">Quanto gastei com Uber nos últimos 3 meses?</div>
         </div>
-        <div class="ai-suggestions">
-          <span class="ai-sug">📊 Comparar maio com abril</span>
-          <span class="ai-sug">💡 Onde economizo mais?</span>
-          <span class="ai-sug">📉 Categorias que mais cresceram</span>
+        <div class="ai-bubble bot">
+          <div class="av">P</div>
+          <div class="body">Você gastou <strong>R$ 487,20</strong> em Uber entre março e maio. Posso plotar a evolução por mês?</div>
         </div>
+      </div>
+      <div class="ai-input">
+        <input type="text" placeholder="Ex: 'me mostra os gastos com alimentação por semana'" />
+        <button>Enviar</button>
+      </div>
+      <div class="ai-suggestions">
+        <span class="ai-sug">Comparar maio com abril</span>
+        <span class="ai-sug">Onde economizo mais?</span>
+        <span class="ai-sug">Categorias que mais cresceram</span>
       </div>
     </div>
 
@@ -181,32 +189,12 @@
   <!-- ============ PANE: GASTOS ============ -->
   <div class="tab-pane" id="pane-gastos">
 
-    <!-- Filtros do gráfico (estilo Granatum) -->
-    <div class="filter-bar">
-      <div class="month-switch" style="margin-right:6px;">
-        <button aria-label="Mês anterior">‹</button>
-        <span class="current">Maio 2026</span>
-        <button aria-label="Próximo mês">›</button>
-      </div>
-      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
-      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
-      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
-      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
-      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
-      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
-      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
-      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
-      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
-      <button class="filter-chip">Limpar filtro</button>
-      <button class="filter-chip">↻ Atualizar</button>
-    </div>
-
-    <!-- LINHA 1: Gráfico principal + 4 KPIs -->
+    <!-- LINHA 1: Gráfico principal + 6 KPIs -->
     <div class="grid-7-3">
       <div class="card">
         <div class="card-head">
           <h2>Despesas — visão temporal</h2>
-          <span class="hint">passado real (6m) · barra cinza = hoje · futuro contratado (12m)</span>
+          <span class="hint">passado real · barra tracejada = hoje · futuro contratado</span>
         </div>
         <div class="forecast-bar">
           <span class="forecast-bar-label">Previsão futura</span>
@@ -258,10 +246,6 @@
         <div class="chart-wrap" style="height: 220px;"><canvas id="gastos-pie"></canvas></div>
         <div id="gastos-pie-legend" style="margin-top:10px;display:flex;flex-direction:column;gap:4px;font-size:11px;"></div>
       </div>
-      <div style="display:none">
-        <div class="kpi"><div class="label">Variação vs média 6m</div><div class="value" id="kpi-variacao-old">—</div></div>
-        <div class="kpi"><div class="label">Concentração top 3</div><div class="value" id="kpi-conc-old">—</div></div>
-      </div>
     </div>
 
     <!-- LINHA 3: Metas -->
@@ -271,7 +255,7 @@
         <span class="hint">teto por item · maio</span>
       </div>
       <div class="goals-search">
-        <input type="text" id="goal-search" placeholder="🔎 Busque empresa, tipo ou categoria pra criar uma meta (ex: iFood, Restaurantes, Alimentação)" />
+        <input type="text" id="goal-search" placeholder="Busque empresa, tipo ou categoria pra criar uma meta (ex: iFood, Restaurantes, Alimentação)" />
         <button>+ Nova meta</button>
       </div>
       <div id="goals-list" style="margin-top:14px;"></div>
@@ -282,63 +266,118 @@
   <!-- ============ PANE: RECEITA ============ -->
   <div class="tab-pane" id="pane-receita">
 
-    <!-- Filtros do período -->
-    <div class="filter-bar">
-      <div class="month-switch" style="margin-right:6px;">
-        <button aria-label="Mês anterior">‹</button>
-        <span class="current">Maio 2026</span>
-        <button aria-label="Próximo mês">›</button>
+    <!-- HERO: crescimento real -->
+    <div class="hero-grid">
+      <div class="card hero-card">
+        <div class="hero-top">
+          <span class="hero-label">Crescimento real da renda</span>
+          <span class="hint">últimos 6m vs 6m anteriores, descontada a inflação (IPCA)</span>
+        </div>
+        <div class="hero-main">
+          <div class="hero-value" id="rev-hero-value">—</div>
+          <div class="hero-side">
+            <div class="hero-sub" id="rev-hero-sub">—</div>
+            <div class="hero-compare" id="rev-hero-note">—</div>
+          </div>
+        </div>
       </div>
-      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
-      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
-      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
-      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
-      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
-      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
-      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
-      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
-      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
-      <button class="filter-chip">Limpar filtro</button>
-      <button class="filter-chip">↻ Atualizar</button>
+      <div class="kpi-quad">
+        <div class="kpi"><div class="label">Receita no período</div><div class="value" id="rv-mes">—</div><div class="sub" id="rv-mes-sub">—</div></div>
+        <div class="kpi"><div class="label">% renda passiva</div><div class="value" id="rv-passiva">—</div><div class="sub">investimentos + aluguéis</div></div>
+        <div class="kpi"><div class="label">Índice de independência</div><div class="value" id="rv-indep">—</div><div class="sub">renda passiva ÷ custo de vida</div></div>
+        <div class="kpi"><div class="label">Concentração</div><div class="value" id="rv-conc">—</div><div class="sub" id="rv-conc-sub">maior fonte da renda</div></div>
+      </div>
     </div>
 
-    <div class="kpi-grid" style="grid-template-columns: repeat(4,1fr);">
-      <div class="kpi feature"><div class="label">Receita total</div><div class="value">R$ 12.350</div><span class="delta up">▲ +18% vs abril</span></div>
-      <div class="kpi"><div class="label">Receitas do Trabalho</div><div class="value">R$ 9.500</div><div class="sub">77% da renda</div></div>
-      <div class="kpi"><div class="label">Receitas com Investimentos</div><div class="value">R$ 1.570</div><div class="sub">13% da renda</div></div>
-      <div class="kpi"><div class="label">Outras Receitas</div><div class="value">R$ 1.280</div><div class="sub">restituição IR</div></div>
-    </div>
+    <!-- Evolução vs inflação + Origem -->
     <div class="grid-7-3">
       <div class="card">
-        <div class="card-head"><h2>Evolução da renda</h2><span class="hint">últimos 12 meses</span></div>
+        <div class="card-head"><h2>Evolução da renda vs inflação</h2><span class="hint">linha = renda de jun/25 corrigida pelo IPCA</span></div>
         <div class="chart-wrap tall"><canvas id="income-evo"></canvas></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Origem da renda</h2><span class="hint">maio</span></div>
+        <div class="card-head"><h2>Origem da renda</h2><span class="hint" id="income-list-hint">no período</span></div>
         <div class="drill-list" id="income-list"></div>
+      </div>
+    </div>
+
+    <!-- Recorrente vs pontual + Estabilidade -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head"><h2>Renda recorrente vs pontual</h2><span class="hint">recorrente = salário, aluguéis, dividendos, FIIs</span></div>
+        <div class="chart-wrap tall"><canvas id="income-stab"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Estabilidade</h2><span class="hint">12 meses</span></div>
+        <div class="kpi" style="border:0;box-shadow:none;padding:6px 0;">
+          <div class="label">Renda previsível mensal</div>
+          <div class="value" id="rv-previsivel">—</div>
+          <div class="sub">média 6m das fontes recorrentes — é ela que banca o custo fixo</div>
+        </div>
+        <div class="kpi" style="border:0;box-shadow:none;padding:6px 0;">
+          <div class="label">Volatilidade da renda</div>
+          <div class="value" id="rv-volat">—</div>
+          <div class="sub">coeficiente de variação 12m — quanto menor, mais estável</div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- ============ PANE: DÍVIDAS ============ -->
   <div class="tab-pane" id="pane-dividas">
-    <div class="kpi-grid" style="grid-template-columns: repeat(4,1fr);">
-      <div class="kpi feature"><div class="label">Saldo devedor total</div><div class="value">R$ 87.420</div><span class="delta down">▼ -R$ 1.840 no mês</span></div>
-      <div class="kpi"><div class="label">Parcela mensal</div><div class="value">R$ 2.180</div><div class="sub">17,7% da renda</div></div>
-      <div class="kpi"><div class="label">Juros pagos no mês</div><div class="value">R$ 612</div><div class="sub">em despesa</div></div>
-      <div class="kpi"><div class="label">Quitação prevista</div><div class="value">jun/2030</div><div class="sub">no ritmo atual</div></div>
+
+    <!-- HERO: custo médio ponderado -->
+    <div class="hero-grid">
+      <div class="card hero-card">
+        <div class="hero-top">
+          <span class="hero-label">Custo médio da dívida</span>
+          <span class="hint">taxa ponderada pelo saldo devedor</span>
+        </div>
+        <div class="hero-main">
+          <div class="hero-value" id="dv-custo">—</div>
+          <div class="hero-side">
+            <div class="hero-sub" id="dv-hero-sub">—</div>
+            <div class="hero-compare" id="dv-hero-note">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="kpi-quad">
+        <div class="kpi"><div class="label">Saldo devedor total</div><div class="value" id="dv-saldo">—</div><div class="sub" id="dv-saldo-sub">—</div></div>
+        <div class="kpi"><div class="label">Parcela mensal</div><div class="value" id="dv-parcela">—</div><div class="sub" id="dv-parcela-sub">—</div></div>
+        <div class="kpi"><div class="label">Juros pagos no mês</div><div class="value" id="dv-juros">—</div><div class="sub">dinheiro que não volta</div></div>
+        <div class="kpi"><div class="label">Quitação prevista</div><div class="value" id="dv-quit">—</div><div class="sub" id="dv-quit-sub">—</div></div>
+      </div>
     </div>
-    <div class="card" style="margin-bottom:18px;">
-      <div class="card-head"><h2>Trajetória da dívida</h2><span class="hint">saldo devedor projetado</span></div>
-      <div class="chart-wrap tall"><canvas id="debt-chart"></canvas></div>
+
+    <!-- Trajetória + Simulador -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head"><h2>Trajetória da dívida</h2><span class="hint">saldo devedor + juros restantes contratados</span></div>
+        <div class="chart-wrap tall"><canvas id="debt-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Simulador de amortização</h2><span class="hint">antecipar vale a pena?</span></div>
+        <div class="sim-control">
+          <label for="sim-range">Antecipar</label>
+          <span class="sim-amount" id="sim-valor">R$ 5.000</span>
+          <input type="range" id="sim-range" min="0" max="30000" step="500" value="5000" />
+        </div>
+        <div class="sim-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="sim-stat"><div class="label">Juros economizados</div><div class="value" id="sim-juros">—</div></div>
+          <div class="sim-stat"><div class="label">Quita antes</div><div class="value" id="sim-meses">—</div></div>
+        </div>
+        <div class="sim-verdict" id="sim-verdict">—</div>
+        <div class="sim-note">Estimativa simplificada sobre a amortização mensal atual dos contratos. Prioriza a dívida de maior taxa (Inter, 24% a.a.).</div>
+      </div>
     </div>
+
     <div class="card">
       <div class="card-head"><h2>Dívidas ativas</h2><span class="hint">2 contratos</span></div>
       <div id="debt-list"></div>
     </div>
   </div>
 
-  <p class="footnote">Mockup visual — dados fictícios para emulação do produto. Open Finance via Pluggy quando integrado.</p>
+  <p class="footnote">Mockup visual — dados fictícios para emulação do produto. Open Finance via Pluggy quando integrado. Inflação (IPCA) e CDI: séries dummy — produção usa API SGS/Banco Central.</p>
 </div>
 
 <script src="data_generator.js"></script>
