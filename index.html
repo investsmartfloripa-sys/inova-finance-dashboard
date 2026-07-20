@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dashboard Financeiro Pessoal</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js" integrity="sha384-iU8HYtnGQ8Cy4zl7gbNMOhsDTTKX02BTXptVP/vqAWIaTfM7isw76iyZCsjL2eVi" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="header">
+    <div class="greeting">
+      <h1>Olá, Arthur 👋</h1>
+      <p>Aqui está o panorama do seu dinheiro em maio.</p>
+    </div>
+    <div class="header-tools">
+      <div class="month-switch">
+        <button aria-label="Mês anterior">‹</button>
+        <span class="current">Maio 2026</span>
+        <button aria-label="Próximo mês">›</button>
+      </div>
+      <button class="btn-icon" title="Filtros">⚙︎</button>
+    </div>
+  </header>
+
+  <!-- ============ TABS ============ -->
+  <nav class="tabs-nav">
+    <button class="tab-btn active" data-tab="panorama">Panorama</button>
+    <button class="tab-btn" data-tab="gastos">Gastos</button>
+    <button class="tab-btn" data-tab="receita">Receita</button>
+    <button class="tab-btn" data-tab="dividas">Dívidas <span class="badge">2</span></button>
+    <button class="tab-btn disabled" title="Em breve">Investimentos <span class="badge">soon</span></button>
+  </nav>
+
+  <!-- ============ PANE: PANORAMA ============ -->
+  <div class="tab-pane active" id="pane-panorama">
+
+    <!-- Filtros do período -->
+    <div class="filter-bar">
+      <div class="month-switch" style="margin-right:6px;">
+        <button aria-label="Mês anterior">‹</button>
+        <span class="current">Maio 2026</span>
+        <button aria-label="Próximo mês">›</button>
+      </div>
+      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
+      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
+      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
+      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
+      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
+      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
+      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
+      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
+      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
+      <button class="filter-chip">Limpar filtro</button>
+      <button class="filter-chip">↻ Atualizar</button>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi feature">
+        <div class="label"><span class="dot green"></span> Saldo total consolidado</div>
+        <div class="value">R$ 38.420,75</div>
+        <span class="delta up">▲ +4,2% vs abril</span>
+      </div>
+      <div class="kpi">
+        <div class="label"><span class="dot green"></span> Receitas no mês</div>
+        <div class="value">R$ 12.350</div>
+        <div class="sub">3 entradas</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><span class="dot red"></span> Despesas no mês</div>
+        <div class="value">R$ 7.842</div>
+        <div class="sub">47 lançamentos</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><span class="dot violet"></span> Compensações no mês</div>
+        <div class="value">R$ 800</div>
+        <div class="sub">1 resgate da reserva</div>
+      </div>
+      <div class="kpi">
+        <div class="label"><span class="dot amber"></span> Compromissos próximos 30d</div>
+        <div class="value">R$ 5.428</div>
+        <div class="sub">12 pagamentos contratados</div>
+      </div>
+    </div>
+
+    <!-- Fluxo + Composição -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Fluxo de caixa</h2>
+          <div class="chip-tabs">
+            <span class="chip">7d</span>
+            <span class="chip active">30d</span>
+            <span class="chip">90d</span>
+            <span class="chip">12m</span>
+          </div>
+        </div>
+        <div class="chart-wrap tall"><canvas id="cashflow"></canvas></div>
+        <div class="legend-row">
+          <span><span class="dot green"></span> Receita</span>
+          <span><span class="dot red"></span> Despesa</span>
+          <span><span class="dot violet"></span> Compensação</span>
+          <span style="margin-left:auto;color:var(--soft)">Linha = saldo acumulado</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Composição do mês</h2><span class="hint">por grupo</span></div>
+        <div class="chart-wrap"><canvas id="composition"></canvas></div>
+        <div id="composition-legend" style="margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
+      </div>
+    </div>
+
+    <!-- Drill-down de despesas + Próximos compromissos -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Onde foi seu dinheiro</h2>
+          <span class="hint">clique pra abrir</span>
+        </div>
+        <div class="breadcrumb" id="drill-breadcrumb"></div>
+        <div class="drill-list" id="drill-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Despesas futuras contratadas</h2>
+          <span class="hint">próximos 90 dias</span>
+        </div>
+        <div class="alert-box">
+          <span class="ic">📌</span>
+          <div><strong>R$ 18.640</strong> já comprometidos pros próximos 3 meses — parcelas, financiamentos e assinaturas.</div>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </div>
+
+    <!-- Transações + Chat IA -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Últimas transações</h2>
+          <span class="hint">Ver todas →</span>
+        </div>
+        <div id="tx-list"></div>
+      </div>
+
+      <div class="card ai-card">
+        <div class="card-head">
+          <h2>✨ Pergunte aos seus dados</h2>
+          <span class="hint">IA financeira</span>
+        </div>
+        <div class="ai-conversation" id="ai-conv">
+          <div class="ai-bubble user">
+            <div class="av">A</div>
+            <div class="body">Quanto gastei com Uber nos últimos 3 meses?</div>
+          </div>
+          <div class="ai-bubble bot">
+            <div class="av">P</div>
+            <div class="body">Você gastou <strong>R$ 487,20</strong> em Uber entre março e maio. Posso plotar a evolução por mês?</div>
+          </div>
+        </div>
+        <div class="ai-input">
+          <input type="text" placeholder="Ex: 'me mostra os gastos com alimentação por semana'" />
+          <button>Enviar</button>
+        </div>
+        <div class="ai-suggestions">
+          <span class="ai-sug">📊 Comparar maio com abril</span>
+          <span class="ai-sug">💡 Onde economizo mais?</span>
+          <span class="ai-sug">📉 Categorias que mais cresceram</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ PANE: GASTOS ============ -->
+  <div class="tab-pane" id="pane-gastos">
+
+    <!-- Filtros do gráfico (estilo Granatum) -->
+    <div class="filter-bar">
+      <div class="month-switch" style="margin-right:6px;">
+        <button aria-label="Mês anterior">‹</button>
+        <span class="current">Maio 2026</span>
+        <button aria-label="Próximo mês">›</button>
+      </div>
+      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
+      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
+      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
+      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
+      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
+      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
+      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
+      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
+      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
+      <button class="filter-chip">Limpar filtro</button>
+      <button class="filter-chip">↻ Atualizar</button>
+    </div>
+
+    <!-- LINHA 1: Gráfico principal + 4 KPIs -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Despesas — visão temporal</h2>
+          <span class="hint">passado real (6m) · barra cinza = hoje · futuro contratado (12m)</span>
+        </div>
+        <div class="forecast-bar">
+          <span class="forecast-bar-label">Previsão futura</span>
+          <button class="toggle-btn" data-toggle="forecast-recor" title="Adicionar previsão de recorrentes/obrigatórios no futuro">
+            <span class="dot-toggle" style="background:#1f7a5a"></span> Recorrentes
+          </button>
+          <button class="toggle-btn" data-toggle="forecast-metas" title="Adicionar previsão por metas (e média 6m onde não há meta)">
+            <span class="dot-toggle" style="background:#b45309"></span> Por metas
+          </button>
+          <button class="toggle-btn" data-toggle="line-receita" title="Linha tracejada com a receita média mensal">
+            <span class="dot-toggle" style="background:#1e40af"></span> Linha de receita
+          </button>
+          <span class="forecast-divider"></span>
+          <span class="horizon-label">Horizonte:</span>
+          <button class="horizon-btn" data-horizon="0">0</button>
+          <button class="horizon-btn" data-horizon="3">3m</button>
+          <button class="horizon-btn" data-horizon="6">6m</button>
+          <button class="horizon-btn active" data-horizon="12">12m</button>
+          <button class="horizon-btn" data-horizon="24">24m</button>
+        </div>
+        <div class="chart-wrap tall"><canvas id="gastos-main"></canvas></div>
+        <div id="gastos-main-legend" class="stack-legend"></div>
+      </div>
+      <div class="kpi-grid-2">
+        <div class="kpi"><div class="label">Comprometimento de renda</div><div class="value" id="kpi-comprom">—</div><div class="sub">despesa / receita do mês</div></div>
+        <div class="kpi"><div class="label">% obrigatório</div><div class="value" id="kpi-obrig">—</div><div class="sub">moradia, saúde, transporte essencial…</div></div>
+        <div class="kpi"><div class="label">% recorrente</div><div class="value" id="kpi-recorr">—</div><div class="sub">fixo + assinaturas</div></div>
+        <div class="kpi"><div class="label">Custo de Vida</div><div class="value" id="kpi-custovida">—</div><div class="sub">recorrentes + obrigatórios essenciais</div></div>
+        <div class="kpi"><div class="label">Variação vs média 6m</div><div class="value" id="kpi-variacao">—</div><div class="sub" id="kpi-variacao-sub">comparação com a média</div></div>
+        <div class="kpi"><div class="label">Concentração top 3</div><div class="value" id="kpi-conc">—</div><div class="sub" id="kpi-conc-sub">3 categorias mais pesadas</div></div>
+      </div>
+    </div>
+
+    <!-- LINHA 2: Composição detalhada + Pizza -->
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>Composição detalhada</h2>
+          <span class="hint">sincronizado com o gráfico de cima · clique pra abrir</span>
+        </div>
+        <div class="breadcrumb" id="hbar-breadcrumb"></div>
+        <div id="gastos-hbar"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Distribuição</h2>
+          <span class="hint">por macro</span>
+        </div>
+        <div class="chart-wrap" style="height: 220px;"><canvas id="gastos-pie"></canvas></div>
+        <div id="gastos-pie-legend" style="margin-top:10px;display:flex;flex-direction:column;gap:4px;font-size:11px;"></div>
+      </div>
+      <div style="display:none">
+        <div class="kpi"><div class="label">Variação vs média 6m</div><div class="value" id="kpi-variacao-old">—</div></div>
+        <div class="kpi"><div class="label">Concentração top 3</div><div class="value" id="kpi-conc-old">—</div></div>
+      </div>
+    </div>
+
+    <!-- LINHA 3: Metas -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Metas de gasto</h2>
+        <span class="hint">teto por item · maio</span>
+      </div>
+      <div class="goals-search">
+        <input type="text" id="goal-search" placeholder="🔎 Busque empresa, tipo ou categoria pra criar uma meta (ex: iFood, Restaurantes, Alimentação)" />
+        <button>+ Nova meta</button>
+      </div>
+      <div id="goals-list" style="margin-top:14px;"></div>
+    </div>
+
+  </div>
+
+  <!-- ============ PANE: RECEITA ============ -->
+  <div class="tab-pane" id="pane-receita">
+
+    <!-- Filtros do período -->
+    <div class="filter-bar">
+      <div class="month-switch" style="margin-right:6px;">
+        <button aria-label="Mês anterior">‹</button>
+        <span class="current">Maio 2026</span>
+        <button aria-label="Próximo mês">›</button>
+      </div>
+      <button class="filter-chip" data-filter="today" data-months="0">Hoje</button>
+      <button class="filter-chip" data-filter="7d" data-months="0">7 dias</button>
+      <button class="filter-chip" data-filter="month" data-months="0">Esse mês</button>
+      <button class="filter-chip" data-filter="3m" data-months="3">3 meses</button>
+      <button class="filter-chip active" data-filter="6m" data-months="6">6 meses</button>
+      <button class="filter-chip" data-filter="90d" data-months="3">90 dias</button>
+      <button class="filter-chip" data-filter="year" data-months="4">Esse ano</button>
+      <button class="filter-chip" data-filter="12m" data-months="11">12 meses</button>
+      <button class="filter-chip"><span style="margin-right:4px;">📅</span>01/06/2025 - 31/05/2027</button>
+      <button class="filter-chip">Limpar filtro</button>
+      <button class="filter-chip">↻ Atualizar</button>
+    </div>
+
+    <div class="kpi-grid" style="grid-template-columns: repeat(4,1fr);">
+      <div class="kpi feature"><div class="label">Receita total</div><div class="value">R$ 12.350</div><span class="delta up">▲ +18% vs abril</span></div>
+      <div class="kpi"><div class="label">Receitas do Trabalho</div><div class="value">R$ 9.500</div><div class="sub">77% da renda</div></div>
+      <div class="kpi"><div class="label">Receitas com Investimentos</div><div class="value">R$ 1.570</div><div class="sub">13% da renda</div></div>
+      <div class="kpi"><div class="label">Outras Receitas</div><div class="value">R$ 1.280</div><div class="sub">restituição IR</div></div>
+    </div>
+    <div class="grid-7-3">
+      <div class="card">
+        <div class="card-head"><h2>Evolução da renda</h2><span class="hint">últimos 12 meses</span></div>
+        <div class="chart-wrap tall"><canvas id="income-evo"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Origem da renda</h2><span class="hint">maio</span></div>
+        <div class="drill-list" id="income-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PANE: DÍVIDAS ============ -->
+  <div class="tab-pane" id="pane-dividas">
+    <div class="kpi-grid" style="grid-template-columns: repeat(4,1fr);">
+      <div class="kpi feature"><div class="label">Saldo devedor total</div><div class="value">R$ 87.420</div><span class="delta down">▼ -R$ 1.840 no mês</span></div>
+      <div class="kpi"><div class="label">Parcela mensal</div><div class="value">R$ 2.180</div><div class="sub">17,7% da renda</div></div>
+      <div class="kpi"><div class="label">Juros pagos no mês</div><div class="value">R$ 612</div><div class="sub">em despesa</div></div>
+      <div class="kpi"><div class="label">Quitação prevista</div><div class="value">jun/2030</div><div class="sub">no ritmo atual</div></div>
+    </div>
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-head"><h2>Trajetória da dívida</h2><span class="hint">saldo devedor projetado</span></div>
+      <div class="chart-wrap tall"><canvas id="debt-chart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Dívidas ativas</h2><span class="hint">2 contratos</span></div>
+      <div id="debt-list"></div>
+    </div>
+  </div>
+
+  <p class="footnote">Mockup visual — dados fictícios para emulação do produto. Open Finance via Pluggy quando integrado.</p>
+</div>
+
+<script src="data_generator.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
